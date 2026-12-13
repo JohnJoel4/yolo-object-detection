@@ -1,0 +1,68 @@
+name: Validate pretrained model projects
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/validate-pretrained-projects.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        name:
+          - ResNet-50
+          - MobileNetV2
+          - Vision-Transformer-ViT
+          - Segment-Anything-SAM
+          - Whisper
+          - BLIP
+          - CLIP
+          - MiDaS
+          - BERT
+          - Stable-Diffusion
+    steps:
+      - name: Clone project
+        run: git clone --depth 1 --branch main "https://github.com/JohnJoel4/${{ matrix.name }}.git" project
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Compile app and parse notebook code
+        working-directory: project
+        run: |
+          python -m py_compile app.py
+          python - <<'PY'
+          import ast
+          import json
+          from pathlib import Path
+
+          notebook_path = Path("notebooks/experiment.ipynb")
+          notebook = json.loads(notebook_path.read_text(encoding="utf-8"))
+          assert notebook.get("nbformat") == 4
+          code_cells = 0
+          for number, cell in enumerate(notebook.get("cells", []), start=1):
+              if cell.get("cell_type") != "code":
+                  continue
+              source = cell.get("source", [])
+              source = "".join(source) if isinstance(source, list) else source
+              # Colab shell commands (for example, !pip install) are IPython syntax.
+              python_source = "\\n".join(
+                  line for line in source.splitlines()
+                  if not line.lstrip().startswith("!")
+              )
+              if python_source.strip():
+                  ast.parse(python_source, filename=f"{notebook_path}:cell-{number}")
+              code_cells += 1
+          print(f"Validated app.py and {code_cells} notebook code cells.")
+          PY
