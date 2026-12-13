@@ -41,11 +41,11 @@ These controls reduce accidental overload and basic scripted abuse. They are not
 2. Or upload/capture your own image. Detection also runs automatically.
 3. Open **Advanced settings** to adjust the confidence or NMS IoU threshold. The result refreshes when you release a slider.
 
-The sample gallery includes a bus-and-pedestrian scene, a football sideline, harbor boats, and an airport scene.
+The quick-start gallery uses two standard Ultralytics examples: a bus-and-pedestrian scene and a football scene. Harbor and airport aerial photos are kept out of the starter gallery because their boats and aircraft are small and distant; they are better used as challenging small-object test cases.
 
 ## What you can do
 
-- Choose from four visual sample images, upload an image, or capture one from your webcam.
+- Choose from two curated sample images, upload an image, or capture one from your webcam.
 - View predicted object labels and bounding boxes.
 - Adjust the confidence threshold.
 - Adjust the Non-Maximum Suppression (NMS) IoU threshold.
@@ -71,11 +71,10 @@ The app supports CPU inference and Hugging Face ZeroGPU. For a free personal acc
 
 ## Try the experiment
 
-1. Upload one image and run detection with the default confidence threshold (0.25).
-2. Lower the confidence threshold to see whether additional, lower-scoring boxes appear.
-3. Raise the threshold to filter out more detections.
-4. Change the NMS IoU threshold to explore how strongly overlapping boxes are suppressed.
-5. Compare the class labels, confidence scores, coordinates, and runtime shown below the annotated image.
+1. Select the bus or football sample. Detection starts automatically.
+2. Upload your own image to run inference automatically.
+3. Open Advanced settings to change the confidence and NMS IoU thresholds; the output refreshes when the slider is released.
+4. Compare the detected classes, confidence scores, bounding boxes, and inference time.
 
 Change one setting at a time so you can connect each parameter to the observed output. A single image is useful for learning the interface, but it is not enough to measure model accuracy.
 

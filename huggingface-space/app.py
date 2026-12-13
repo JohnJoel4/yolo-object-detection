@@ -32,9 +32,7 @@ COLUMNS = ["Class", "Confidence", "X1", "Y1", "X2", "Y2"]
 
 SAMPLE_IMAGES = [
     ("examples/bus.jpg", "Bus & pedestrians"),
-    ("examples/zidane.jpg", "Football sideline"),
-    ("examples/boats.jpg", "Harbor boats"),
-    ("examples/airport.jpg", "Airport aircraft"),
+    ("examples/zidane.jpg", "Football players"),
 ]
 
 
@@ -246,9 +244,9 @@ with gr.Blocks(
                     value=SAMPLE_IMAGES,
                     label=None,
                     show_label=False,
-                    columns=4,
+                    columns=2,
                     rows=1,
-                    height=132,
+                    height=150,
                     object_fit="cover",
                     allow_preview=False,
                     interactive=False,
