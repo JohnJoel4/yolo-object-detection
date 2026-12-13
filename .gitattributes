@@ -1,0 +1,2 @@
+# Treat executable Python notebooks as Python in GitHub language statistics.
+*.ipynb linguist-language=Python
