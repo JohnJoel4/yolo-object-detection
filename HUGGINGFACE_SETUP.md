@@ -19,9 +19,9 @@ Do not upload files manually; GitHub Actions will sync the app folder.
 
 ## 2. Choose compute
 
-The demo supports CPU and Hugging Face ZeroGPU.
+The demo runs inference on CPU, on either CPU or ZeroGPU Space hardware.
 
-- If your account is eligible, select **ZeroGPU** in the Space hardware settings. Free personal accounts in good standing (verified email and account older than 30 days) can host up to two ZeroGPU Spaces. The app uses the official `spaces.GPU` decorator.
+- If your account is eligible, select **ZeroGPU** in the Space hardware settings. Free personal accounts in good standing (verified email and account older than 30 days) can host up to two ZeroGPU Spaces. The app declares a placeholder `spaces.GPU` function so it can start on this hardware, but does not request a GPU for inference.
 - If ZeroGPU is unavailable, CPU Basic may require a PRO/Team/Enterprise plan even though the hardware itself has no hourly cost. Check the plan shown in your account before selecting paid hardware.
 
 See the [Spaces overview](https://huggingface.co/docs/hub/spaces-overview) and [ZeroGPU documentation](https://huggingface.co/docs/hub/spaces-zerogpu).

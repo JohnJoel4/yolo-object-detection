@@ -1,4 +1,3 @@
-import os
 import time
 
 import spaces  # Import before torch for Hugging Face ZeroGPU compatibility.
@@ -15,24 +14,29 @@ MODEL_FILE = "yolov8n.pt"
 MAX_IMAGE_PIXELS = 16_000_000
 MAX_IMAGE_SIDE = 6000
 
+ARTICLE_URL = "https://www.johnmota.com/blogs/what-is-yolov8-nano"
+
+# Inference runs on CPU on purpose. YOLOv8 Nano is small enough to answer in well
+# under a second there, and visitors do not use up a GPU quota each time they try it.
+DEVICE = "cpu"
+
 WEIGHTS_PATH = hf_hub_download(repo_id=MODEL_REPO, filename=MODEL_FILE)
 MODEL = YOLO(WEIGHTS_PATH)
+# Warm up once so the first visitor does not wait for the model to initialise.
+MODEL.predict(Image.new("RGB", (640, 640)), device=DEVICE, verbose=False)
 
-# ZeroGPU registers and offloads the model when it is moved to CUDA at startup.
-# The scheduler attaches the real GPU only while a decorated handler is running.
-MODEL.to("cuda" if torch.cuda.is_available() else "cpu")
 
-DEVICE_LABEL = (
-    "Hugging Face ZeroGPU"
-    if os.environ.get("SPACES_ZERO_GPU")
-    else ("CUDA GPU" if torch.cuda.is_available() else "CPU")
-)
+
+@spaces.GPU
+def _zerogpu_startup_placeholder():
+    """ZeroGPU hardware refuses to start a Space with no GPU function. Never called."""
+
 
 COLUMNS = ["Class", "Confidence", "X1", "Y1", "X2", "Y2"]
 
 SAMPLE_IMAGES = [
-    ("examples/bus.jpg", "Bus & pedestrians"),
-    ("examples/zidane.jpg", "Football players"),
+    ("examples/bus.jpg", "Street"),
+    ("examples/zidane.jpg", "Sideline"),
 ]
 
 
@@ -41,7 +45,7 @@ def validate_image(image: Image.Image) -> Image.Image:
     if image is None:
         raise gr.Error("Choose an image first.")
 
-    image = image.convert("RGB")
+    # Check the dimensions before converting, which decodes the whole image.
     width, height = image.size
 
     if width > MAX_IMAGE_SIDE or height > MAX_IMAGE_SIDE:
@@ -57,26 +61,21 @@ def validate_image(image: Image.Image) -> Image.Image:
             f"The maximum supported size is {MAX_IMAGE_PIXELS:,} pixels (16 megapixels)."
         )
 
-    return image
+    return image.convert("RGB")
 
 
 def _predict(image: Image.Image, confidence: float, iou_threshold: float):
     """Run the shared YOLO inference implementation."""
     image = validate_image(image)
 
-    if torch.cuda.is_available():
-        torch.cuda.synchronize()
-
     start = time.perf_counter()
     prediction = MODEL.predict(
         source=image,
         conf=float(confidence),
         iou=float(iou_threshold),
+        device=DEVICE,
         verbose=False,
     )[0]
-
-    if torch.cuda.is_available():
-        torch.cuda.synchronize()
     elapsed_ms = (time.perf_counter() - start) * 1000
 
     annotated_bgr = prediction.plot()
@@ -98,38 +97,27 @@ def _predict(image: Image.Image, confidence: float, iou_threshold: float):
 
     detections = pd.DataFrame(rows, columns=COLUMNS)
     summary = (
-        f"**{len(rows)} objects detected** &nbsp;·&nbsp; "
-        f"{elapsed_ms:.1f} ms &nbsp;·&nbsp; {DEVICE_LABEL}"
+        f"**{len(rows)} {'object' if len(rows) == 1 else 'objects'} detected** &nbsp;·&nbsp; "
+        f"{elapsed_ms:.0f} ms on CPU"
     )
     if not rows:
         summary = (
-            f"**No objects detected at this setting** &nbsp;·&nbsp; {elapsed_ms:.1f} ms. "
+            f"**No objects detected at this setting** &nbsp;·&nbsp; {elapsed_ms:.0f} ms. "
             "Try another image or adjust the confidence threshold."
         )
 
     return annotated_image, detections, summary
 
 
-def select_sample(evt: gr.SelectData):
-    """Extract the gallery index in the web process; do not pickle SelectData into ZeroGPU."""
+def detect_sample(confidence: float, iou_threshold: float, evt: gr.SelectData):
+    """Run inference on the built-in sample image that was just clicked."""
     index = evt.index
     if isinstance(index, (tuple, list)):
         index = index[0]
     if index is None or not 0 <= int(index) < len(SAMPLE_IMAGES):
-        return None
-    return int(index)
-
-
-@spaces.GPU(duration=15)
-def detect_sample(index: float, confidence: float, iou_threshold: float):
-    """Run inference on a selected built-in sample image."""
-    if index is None:
-        raise gr.Error("Choose a sample image.")
-    sample_index = int(index)
-    if not 0 <= sample_index < len(SAMPLE_IMAGES):
         raise gr.Error("Invalid sample selection.")
 
-    image_path, _label = SAMPLE_IMAGES[sample_index]
+    image_path, _label = SAMPLE_IMAGES[int(index)]
     with Image.open(image_path) as opened:
         image = opened.convert("RGB")
 
@@ -137,7 +125,6 @@ def detect_sample(index: float, confidence: float, iou_threshold: float):
     return image, image, annotated, detections, summary
 
 
-@spaces.GPU(duration=15)
 def detect_upload(image: Image.Image, confidence: float, iou_threshold: float):
     """Run inference automatically when a user uploads or captures an image."""
     if image is None:
@@ -148,7 +135,6 @@ def detect_upload(image: Image.Image, confidence: float, iou_threshold: float):
     return image, annotated, detections, summary
 
 
-@spaces.GPU(duration=15)
 def rerun_with_settings(image: Image.Image, confidence: float, iou_threshold: float):
     """Re-run inference after an advanced setting changes."""
     if image is None:
@@ -158,6 +144,15 @@ def rerun_with_settings(image: Image.Image, confidence: float, iou_threshold: fl
     annotated, detections, summary = _predict(image, confidence, iou_threshold)
     return annotated, detections, summary
 
+
+# On narrow screens the result sits below the inputs, so bring it into view.
+SHOW_RESULT_JS = """
+() => {
+  if (window.innerWidth < 720) {
+    document.querySelector("#result-panel").scrollIntoView({behavior: "smooth"});
+  }
+}
+"""
 
 CSS = """
 .gradio-container {
@@ -188,6 +183,15 @@ CSS = """
   padding: 0;
   background: transparent;
 }
+/* Size the gallery to its thumbnails; Gradio fixes a height and adds a scrollbar. */
+#sample-gallery,
+#sample-gallery .gallery-container,
+#sample-gallery .grid-wrap {
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
 #sample-gallery img {
   border-radius: 10px !important;
 }
@@ -214,8 +218,6 @@ CSS = """
 
 
 with gr.Blocks(
-    theme=gr.themes.Soft(),
-    css=CSS,
     title="YOLOv8 Object Detection",
     delete_cache=(3600, 3600),
 ) as demo:
@@ -230,12 +232,11 @@ with gr.Blocks(
         )
         gr.Markdown(
             "Pretrained YOLOv8 Nano · 80 COCO classes · "
-            "[Model limitations and details](https://huggingface.co/spaces/JohnJoelMota/yolo-object-detection#model-limitations)",
+            f"[How it works and where it fails]({ARTICLE_URL})",
             elem_id="scope-note",
         )
 
         current_image = gr.State(value=None)
-        sample_index = gr.Number(value=None, visible=False, precision=0, label="sample_index")
 
         with gr.Row(equal_height=False):
             with gr.Column(scale=1, min_width=300):
@@ -246,7 +247,6 @@ with gr.Blocks(
                     show_label=False,
                     columns=2,
                     rows=1,
-                    height=150,
                     object_fit="cover",
                     allow_preview=False,
                     interactive=False,
@@ -304,23 +304,15 @@ with gr.Blocks(
                         max_height=260,
                     )
 
-        # Extract the gallery index in the main process; the GPU worker receives only a number.
         sample_gallery.select(
-            fn=select_sample,
-            inputs=None,
-            outputs=sample_index,
-            show_progress="hidden",
-            api_visibility="private",
-        )
-        sample_index.change(
             fn=detect_sample,
-            inputs=[sample_index, confidence, iou_threshold],
+            inputs=[confidence, iou_threshold],
             outputs=[input_image, current_image, output_image, output_table, status],
             show_progress="minimal",
             concurrency_limit=1,
             concurrency_id="yolo-inference",
             api_visibility="private",
-        )
+        ).success(fn=None, js=SHOW_RESULT_JS, api_visibility="private")
 
         input_image.input(
             fn=detect_upload,
@@ -330,7 +322,7 @@ with gr.Blocks(
             concurrency_limit=1,
             concurrency_id="yolo-inference",
             api_visibility="private",
-        )
+        ).success(fn=None, js=SHOW_RESULT_JS, api_visibility="private")
 
         confidence.release(
             fn=rerun_with_settings,

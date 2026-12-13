@@ -23,17 +23,20 @@ tags:
 
 Upload an image and explore object detection with the pretrained Ultralytics YOLOv8 Nano model.
 
+- **Beginner-friendly article:** [What Is YOLOv8 Nano?](https://www.johnmota.com/blogs/what-is-yolov8-nano)
+- **Source and notebook:** [github.com/JohnJoel4/yolo-object-detection](https://github.com/JohnJoel4/yolo-object-detection)
+
 ## Resource and abuse safeguards
 
 - Gradio rejects uploads larger than **8 MB**.
 - Temporary Gradio upload/cache files older than **1 hour** are cleaned hourly.
 - The app rejects images above **16 megapixels** or with either dimension above **6,000 pixels** before inference.
-- All inference events share one concurrency group, so only **one GPU inference runs at a time**.
+- All inference events share one concurrency group, so only **one inference runs at a time**.
 - The Gradio queue holds at most **10 pending events**.
 - Prediction event endpoints are marked private in the Gradio API schema, and the queue is configured not to expose direct unqueued API execution.
-- ZeroGPU applies its own per-account daily usage quotas and queue priorities.
+- Inference runs on CPU, so trying the demo does not use up a visitor's ZeroGPU quota.
 
-These controls reduce accidental overload and basic scripted abuse. They are not a complete distributed per-IP rate limiter. A strict per-IP/per-user request cap across restarts or multiple workers requires a shared rate-limit store or an upstream gateway. Do not rely on a process-local counter for this ZeroGPU app because GPU handlers execute in isolated worker processes.
+These controls reduce accidental overload and basic scripted abuse. They are not a complete distributed per-IP rate limiter. A strict per-IP/per-user request cap across restarts or multiple workers requires a shared rate-limit store or an upstream gateway.
 
 ## Try it
 
@@ -41,7 +44,14 @@ These controls reduce accidental overload and basic scripted abuse. They are not
 2. Or upload/capture your own image. Detection also runs automatically.
 3. Open **Advanced settings** to adjust the confidence or NMS IoU threshold. The result refreshes when you release a slider.
 
-The quick-start gallery uses two standard Ultralytics examples: a bus-and-pedestrian scene and a football scene. Harbor and airport aerial photos are kept out of the starter gallery because their boats and aircraft are small and distant; they are better used as challenging small-object test cases.
+The quick-start gallery uses two standard Ultralytics examples: a street scene with a bus and pedestrians, and two people in suits on a sideline. Harbor and airport aerial photos are kept out of the starter gallery: at the default threshold of 0.25 the model returns no detections on either, although boats and aircraft are clearly visible. They are useful as small-object, top-down-view test cases.
+
+### What the samples return (confidence 0.25, NMS IoU 0.70)
+
+| Image | Detections |
+|---|---|
+| Street | 6: one `bus` (0.87), four `person` (0.87, 0.85, 0.83, 0.26), one `stop sign` (0.26, actually a no-parking sign) |
+| Sideline | 3: two `person` (0.84, 0.82), one `tie` (0.29) |
 
 ## What you can do
 
@@ -67,11 +77,11 @@ The app downloads yolov8n.pt from the upstream Hugging Face model repository usi
 
 ## Hardware
 
-The app supports CPU inference and Hugging Face ZeroGPU. For a free personal account, ZeroGPU hosting is subject to Hugging Face eligibility and quota limits. To use ZeroGPU, select ZeroGPU hardware in the Space settings; the app decorates its inference function with the spaces.GPU decorator.
+Inference runs on CPU. YOLOv8 Nano is small enough for that, and it avoids the ZeroGPU run limit that blocked anonymous visitors after a few detections when each run requested a GPU. The Space can stay on ZeroGPU hardware: ZeroGPU refuses to start without a `spaces.GPU` function, so the app declares a placeholder that is never called.
 
 ## Try the experiment
 
-1. Select the bus or football sample. Detection starts automatically.
+1. Select the street or sideline sample. Detection starts automatically.
 2. Upload your own image to run inference automatically.
 3. Open Advanced settings to change the confidence and NMS IoU thresholds; the output refreshes when the slider is released.
 4. Compare the detected classes, confidence scores, bounding boxes, and inference time.
