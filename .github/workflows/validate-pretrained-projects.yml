@@ -57,7 +57,7 @@ jobs:
               source = cell.get("source", [])
               source = "".join(source) if isinstance(source, list) else source
               # Colab shell commands (for example, !pip install) are IPython syntax.
-              python_source = "\\n".join(
+              python_source = "\n".join(
                   line for line in source.splitlines()
                   if not line.lstrip().startswith("!")
               )
