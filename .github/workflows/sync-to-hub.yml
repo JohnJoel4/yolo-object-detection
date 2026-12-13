@@ -1,0 +1,36 @@
+name: Sync Hugging Face Space
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "huggingface-space/**"
+      - ".github/workflows/sync-to-hub.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+    steps:
+      - name: Check out GitHub repository
+        uses: actions/checkout@v4
+
+      - name: Sync app folder to Hugging Face Space
+        if: ${{ env.HF_TOKEN != '' }}
+        uses: huggingface/hub-sync@v0.3.0
+        with:
+          github_repo_id: ${{ github.repository }}
+          huggingface_repo_id: JohnJoelMota/yolo-object-detection
+          hf_token: ${{ secrets.HF_TOKEN }}
+          space_sdk: gradio
+          private: false
+          subdirectory: huggingface-space
+
+      - name: Explain skipped sync
+        if: ${{ env.HF_TOKEN == '' }}
+        run: echo "Skipped Hugging Face sync because the HF_TOKEN GitHub secret is not configured yet."
