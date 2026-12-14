@@ -1,5 +1,7 @@
 # YOLOv8 Pretrained Object Detection
 
+[**View Experiment Gist**](https://gist.github.com/JohnJoel4/475d2b6e5aa78ee1c3ceb92f50bab81b)
+
 **Portfolio Project 01 — Computer Vision Experiments**
 
 A hands-on computer vision experiment using the pretrained Ultralytics **YOLOv8 Nano** checkpoint. The notebook runs inference on an image, visualizes object detections, compares confidence thresholds, and measures inference latency. No training or fine-tuning is performed.
